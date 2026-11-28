@@ -10,7 +10,7 @@ Each step is one commit (in LiveLily, in LiveLily-part, or in both), checked by 
 
 ## Progress
 
-- [ ] Step 1 (LiveLily): the score's area, not the workspace, in `Views`
+- [x] Step 1 (LiveLily): `Views` without a workspace, where the score fills the window (LiveLily, b2ff8c7); checked live
 - [ ] Step 2 (LiveLily): CMake usable from another project, and the JUCE canvas as a library
 - [ ] Step 3 (LiveLily-part): CMake, with LiveLily fetched or from a local clone
 - [ ] Step 4 (LiveLily-part): the app: a `Session`, the score of `Views`, and the OSC messages of LiveLily
@@ -60,9 +60,11 @@ the bars sent to it, so they are mapped by name (step 4 checks whether they alwa
 
 ## Steps, in order
 
-1. **(LiveLily) The score's area in `Views`.** `Views` reads the workspace in about 20 places, mostly for the bottom of the area the score
-   may fill (`belowBase`), and to lay out the panes again when the score moves. A small interface gives `Views` its area and what it asks
-   of the panes; LiveLily answers it with the workspace, and LiveLily-part with its whole window. LiveLily doesn't change (the screenshots are the same).
+1. **(LiveLily) `Views` without a workspace.** `Views` reads the workspace for the bottom of the area the score may fill (`belowBase`,
+   `belowTop`, `panesBottom()`), and arranges the panes around the score (`swapScorePosition()`, `revealActivePane()`, `resetScoreYOffset()`):
+   which pane is active, where the panes start, and laying them out again, which an interface would have to mirror method for method.
+   So `Views` takes the workspace as a pointer: LiveLily gives its workspace, and LiveLily-part none (nullptr), with which the score fills
+   the window and nothing arranges panes. LiveLily doesn't change (the screenshots are the same).
 2. **(LiveLily) CMake usable from another project.** Included by another project (not the top level), LiveLily's CMake builds only its libraries,
    not the desktop app, the headless runner and the tests. The JUCE canvas (`desktop/juce_canvas.*`) becomes a library both apps link.
    LiveLily and its CI build as before.
