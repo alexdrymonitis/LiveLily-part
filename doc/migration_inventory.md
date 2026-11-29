@@ -11,8 +11,8 @@ Each step is one commit (in LiveLily, in LiveLily-part, or in both), checked by 
 ## Progress
 
 - [x] Step 1 (LiveLily): `Views` without a workspace, where the score fills the window (LiveLily, b2ff8c7); checked live
-- [ ] Step 2 (LiveLily): CMake usable from another project, and the JUCE canvas as a library
-- [ ] Step 3 (LiveLily-part): CMake, with LiveLily fetched or from a local clone
+- [x] Step 2 (LiveLily): CMake usable from another project, and the JUCE canvas as a library (LiveLily, 0fc7519: `LIVELILY_BUILD_PROGRAMS`, `livelily_juce_canvas`); checked live
+- [x] Step 3 (LiveLily-part): CMake, with LiveLily fetched or from a local clone (an empty window drawn with LiveLily's canvas; LiveLily's resources from its sources until step 7); checked live
 - [ ] Step 4 (LiveLily-part): the app: a `Session`, the score of `Views`, and the OSC messages of LiveLily
 - [ ] Step 5 (LiveLily-part): the playback: the beat, the bar that plays, the countdown
 - [ ] Step 6 (LiveLily-part): the click track

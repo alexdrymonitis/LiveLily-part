@@ -6,6 +6,9 @@
 /bin/data/
 /make_sources.txt
 
+# build output of CMake
+/build/
+
 # where openFrameworks is on this machine (see config.make)
 /config.local.make
 
