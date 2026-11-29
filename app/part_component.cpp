@@ -1,12 +1,15 @@
 #include "part_component.h"
-#include "color.h"
 
 //--------------------------------------------------------------
-PartComponent::PartComponent(const std::string& resourcesDirectory) : canvas(resourcesDirectory)
+PartComponent::PartComponent(const std::string& resourcesDirectory, int port) : canvas(resourcesDirectory)
 {
 	setSize(1200, 400);
 	Canvas::current = &canvas;
-	textFont = canvas.loadFont("fonts/LiberationSerif-Regular.ttf", 24);
+	app.onFullscreen = [this](bool fullscreen) { setFullscreen(fullscreen); };
+	app.onCursor = [this](bool show) { setMouseCursor(show ? juce::MouseCursor::NormalCursor : juce::MouseCursor::NoCursor); };
+	app.onQuit = [] { juce::JUCEApplication::quit(); };
+	app.setup(getWidth(), getHeight(), port, resourcesDirectory);
+	started = true;
 	startTimerHz(60);
 }
 
@@ -18,14 +21,40 @@ PartComponent::~PartComponent()
 }
 
 //--------------------------------------------------------------
+void PartComponent::timerCallback()
+{
+	app.update();
+	repaint();
+}
+
+//--------------------------------------------------------------
 void PartComponent::paint(juce::Graphics& g)
 {
 	canvas.setGraphics(&g);
-	// the background of LiveLily's score
-	canvas.setColor(Color(216, 216, 216));
-	canvas.setFill(true);
-	canvas.rect(0, 0, (float)getWidth(), (float)getHeight());
-	canvas.setColor(Colors::black);
-	textFont->draw("LiveLily-part: waiting for LiveLily", 40, 60);
+	app.draw();
 	canvas.setGraphics(nullptr);
+}
+
+//--------------------------------------------------------------
+void PartComponent::resized()
+{
+	if (started) app.windowResized(getWidth(), getHeight());
+}
+
+//--------------------------------------------------------------
+void PartComponent::setFullscreen(bool fullscreen)
+{
+	auto* window = dynamic_cast<juce::DocumentWindow*>(getTopLevelComponent());
+	if (window == nullptr) return;
+	juce::Desktop& desktop = juce::Desktop::getInstance();
+	bool isFullscreen = (desktop.getKioskModeComponent() == window);
+	if (fullscreen == isFullscreen) return;
+	if (fullscreen) {
+		window->setUsingNativeTitleBar(false);
+		desktop.setKioskModeComponent(window, false);
+	}
+	else {
+		desktop.setKioskModeComponent(nullptr, false);
+		window->setUsingNativeTitleBar(true);
+	}
 }

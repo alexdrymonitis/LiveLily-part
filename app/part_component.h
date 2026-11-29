@@ -2,23 +2,28 @@
 #define PART_COMPONENT_H
 
 #include "juce_canvas.h"
+#include "part_app.h"
 #include <juce_gui_basics/juce_gui_basics.h>
-#include <memory>
 #include <string>
 
-// the window of LiveLily-part: the score of the part, drawn with LiveLily's JUCE canvas (see juce_canvas.h) every frame of a timer
-// for now an empty score (see doc/migration_inventory.md, step 4 makes it LiveLily's Session and the score of its Views)
+// the window of LiveLily-part: the score of the part (see part_app.h), drawn with LiveLily's JUCE canvas (see juce_canvas.h)
+// every frame of a timer, which also reads LiveLily's OSC messages
 class PartComponent : public juce::Component, private juce::Timer
 {
 	public:
-		explicit PartComponent(const std::string& resourcesDirectory);
+		PartComponent(const std::string& resourcesDirectory, int port);
 		~PartComponent() override;
 		void paint(juce::Graphics& g) override;
+		void resized() override;
 
 	private:
+		// made before the app, which loads the fonts of the score with it
 		JuceCanvas canvas;
-		std::shared_ptr<Font> textFont;
-		void timerCallback() override { repaint(); }
+		PartApp app;
+		bool started = false;
+		void timerCallback() override;
+		// full screen without the title bar, as LiveLily's desktop app (see LiveLily's MainComponent::toggleFullscreen())
+		void setFullscreen(bool fullscreen);
 };
 
 #endif

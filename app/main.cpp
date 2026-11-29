@@ -7,12 +7,12 @@ namespace {
 class MainWindow : public juce::DocumentWindow
 {
 	public:
-		explicit MainWindow(const std::string& resources)
+		MainWindow(const std::string& resources, int port)
 			: DocumentWindow("LiveLily-part", juce::Colours::black, juce::DocumentWindow::allButtons, false)
 		{
 			// the window goes on the screen once it has its size and its place (as LiveLily's)
 			setUsingNativeTitleBar(true);
-			setContentOwned(new PartComponent(resources), true);
+			setContentOwned(new PartComponent(resources, port), true);
 			setResizable(true, false);
 			centreWithSize(getWidth(), getHeight());
 			addToDesktop();
@@ -27,8 +27,17 @@ class LiveLilyPartApplication : public juce::JUCEApplication
 		const juce::String getApplicationName() override { return "LiveLily-part"; }
 		const juce::String getApplicationVersion() override { return "0.2"; }
 		bool moreThanOneInstanceAllowed() override { return true; }
-		// LiveLily's resources, from its sources for now (see CMakeLists.txt)
-		void initialise(const juce::String&) override { window = std::make_unique<MainWindow>(LIVELILY_RESOURCES_DIR); }
+		// LiveLily's resources, from its sources for now (see CMakeLists.txt), and the port to listen to, LiveLily's default
+		// or the one given with --port (e.g. livelily_part --port 9001, for a second part on the same computer)
+		void initialise(const juce::String&) override
+		{
+			int port = PartApp::defaultPort;
+			juce::StringArray args = getCommandLineParameterArray();
+			for (int i = 0; i + 1 < args.size(); i++) {
+				if (args[i] == "--port") port = args[i + 1].getIntValue();
+			}
+			window = std::make_unique<MainWindow>(LIVELILY_RESOURCES_DIR, port);
+		}
 		void shutdown() override { window.reset(); }
 
 	private:
