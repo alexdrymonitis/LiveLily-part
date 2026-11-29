@@ -1,5 +1,6 @@
 #include "part_app.h"
 #include "canvas.h"
+#include "clock.h"
 #include "color.h"
 #include <cmath>
 #include <iostream>
@@ -47,6 +48,10 @@ void PartApp::setup(int width, int height, int port, const std::string& resource
 	views.setShowScore(0);
 	views.scoreViewCommand({"numbars", "4"});
 	views.swapScorePosition(1);
+	// the beat, shown as a pulse over the bar that plays (as the openFrameworks LiveLily-part showed it)
+	views.view.beatAnimate = true;
+	views.view.beatVizType = 2;
+	countdownFont = Canvas::current->loadFont("fonts/LiberationSerif-Regular.ttf", 40);
 	receiver = makeOscReceiver();
 	if (!receiver->setup(port)) std::cerr << "LiveLily-part: can't listen to port " << port << std::endl;
 }
@@ -65,6 +70,21 @@ void PartApp::update()
 void PartApp::draw()
 {
 	views.drawScore();
+	// the countdown, above the start of the staves
+	if (countdown > 0) {
+		Canvas::current->setColor(Colors::black);
+		countdownFont->draw(std::to_string(countdown), views.scoreXStartPnt + views.scoreXOffset,
+				views.view.yStartPnts[1] - (views.view.staffLinesDist * 3));
+	}
+}
+
+//--------------------------------------------------------------
+int PartApp::localLoop(int livelilyIndex)
+{
+	auto name = loopNames.find(livelilyIndex);
+	if (name == loopNames.end()) return -1;
+	auto local = session.sharedData.loopsIndexes.find("\\" + name->second);
+	return (local != session.sharedData.loopsIndexes.end() ? local->second : -1);
 }
 
 //--------------------------------------------------------------
@@ -161,12 +181,50 @@ void PartApp::handle(const OscMessage& m)
 		parse({line + " }"});
 	}
 	else if (address == "/loopndx" && numArgs > 0) {
-		// the loop that plays, called as LiveLily calls it, once (LiveLily may send it more than once)
-		auto name = loopNames.find(m.getArgAsInt32(0));
-		if (name == loopNames.end()) return;
-		auto local = session.sharedData.loopsIndexes.find("\\" + name->second);
-		if (local == session.sharedData.loopsIndexes.end() || local->second == session.sharedData.loopIndex) return;
-		parse({"\\" + name->second});
+		// the loop that plays: the one called while LiveLily is idle, or the one that comes, once it starts
+		// once (LiveLily may send it more than once)
+		int local = localLoop(m.getArgAsInt32(0));
+		if (local < 0 || local == session.sharedData.loopIndex) return;
+		session.sharedData.loopIndex = session.sharedData.tempLoopIndex = local;
+		session.sharedData.thisBarIndex = 0;
+		views.loopChanged();
+	}
+	else if (address == "/update" && numArgs > 0) {
+		// a loop is called while LiveLily plays, which the score shows before it starts
+		int local = localLoop(m.getArgAsInt32(0));
+		if (local < 0) return;
+		session.sharedData.tempLoopIndex = local;
+		views.mustUpdateScore = true;
+	}
+	else if (address == "/seq" && numArgs > 0) {
+		// LiveLily's sequencer starts or stops (see Views::playing())
+		bool playing = argBool(m, 0);
+		views.externallyPlaying = playing;
+		if (!playing) {
+			views.view.beatViz = false;
+			countdown = 0;
+		}
+	}
+	else if (address == "/thisloopndx" && numArgs > 0) {
+		// the place of the bar that plays in its loop
+		session.sharedData.thisBarIndex = m.getArgAsInt32(0);
+	}
+	else if (address == "/beatinfo" && numArgs > 1) {
+		// a beat, with how its pulse fades (steps per millisecond, and when it starts to)
+		views.beat(Clock::millis(), argFloat(m, 0), (uint64_t)argFloat(m, 1));
+	}
+	else if (address == "/beat" && numArgs > 0) {
+		session.sharedData.beatCounter = m.getArgAsInt32(0);
+	}
+	else if (address == "/countdown" && numArgs > 0) {
+		countdown = std::max(0, m.getArgAsInt32(0));
+	}
+	else if (address == "/nocountdown") {
+		countdown = 0;
+	}
+	else if (address == "/finish" && numArgs > 0) {
+		// the end of the score (see \\finish), drawn at the end of the loop
+		for (auto& inst : session.sharedData.instruments) inst.second.setScoreEnd(argBool(m, 0));
 	}
 	else if (address == "/group" && numArgs > 1) {
 		std::string line = "\\group";
@@ -195,6 +253,5 @@ void PartApp::handle(const OscMessage& m)
 	else if (address == "/exit") {
 		if (onQuit) onQuit();
 	}
-	// the playback (/seq, /beatinfo, /beat, /thisloopndx, /update, /countdown) is step 5 (see doc/migration_inventory.md)
-	// and /time is in the lines of the bars
+	// /time is in the lines of the bars, and /beatcolor isn't drawn
 }

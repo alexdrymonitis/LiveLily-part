@@ -98,6 +98,11 @@ class PartApp : public FrontendHost
 		std::map<int, std::string> loopNames;
 		// the instruments of the part, by their names
 		std::vector<std::string> instruments;
+		// the local index of a loop of LiveLily (see loopNames), or -1
+		int localLoop(int livelilyIndex);
+		// the beats left before the sequencer starts, shown above the score (/countdown), 0 for none (/nocountdown)
+		int countdown = 0;
+		std::shared_ptr<Font> countdownFont;
 };
 
 #endif
