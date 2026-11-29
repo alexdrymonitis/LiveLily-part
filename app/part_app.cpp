@@ -2,6 +2,7 @@
 #include "canvas.h"
 #include "clock.h"
 #include "color.h"
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -35,9 +36,24 @@ std::string withoutBackslash(const std::string& name)
 }
 
 //--------------------------------------------------------------
+PartApp::~PartApp()
+{
+	exiting = true;
+	if (session.soundStreamSet) session.audioStream->close();
+}
+
+//--------------------------------------------------------------
+void PartApp::onAudioOut(float* out, int numFrames, int numChannels, int sampleRate)
+{
+	std::fill(out, out + (size_t)numFrames * numChannels, 0.0f);
+	if (!exiting) session.sharedData.clickTrack.process(out, numFrames, numChannels, sampleRate);
+}
+
+//--------------------------------------------------------------
 void PartApp::setup(int width, int height, int port, const std::string& resources)
 {
 	session.frontend = this;
+	session.audioCallback = this;
 	session.dataDirectory = resources;
 	session.searchPaths = {resources};
 	session.setup(Colors::black);
@@ -105,6 +121,14 @@ void PartApp::windowResized(int width, int height)
 //--------------------------------------------------------------
 void PartApp::setLineMessage(int, int line, int errorCode, const std::string& text, const std::string&)
 {
+	// the answer to a command of LiveLily (see runCommand())
+	if (collecting) {
+		if (errorCode >= collectedCode) {
+			collectedCode = errorCode;
+			collectedText = text;
+		}
+		return;
+	}
 	// a part has no panes to show the messages of the lines in, so its warnings and errors go to the error stream
 	if (errorCode >= 2) std::cerr << "LiveLily-part: " << (errorCode == 3 ? "error" : "warning") << " in line " << (line + 1) << ": " << text << std::endl;
 }
@@ -115,6 +139,23 @@ void PartApp::parse(const std::vector<std::string>& lines)
 	std::vector<std::pair<int, std::string>> numbered;
 	for (size_t i = 0; i < lines.size(); i++) numbered.push_back({(int)i, lines[i]});
 	session.parseLines(numbered, (int)lines.size(), false);
+}
+
+//--------------------------------------------------------------
+void PartApp::runCommand(const OscMessage& m)
+{
+	collecting = true;
+	collectedCode = 0;
+	collectedText.clear();
+	parse({m.getArgAsString(0)});
+	collecting = false;
+	std::shared_ptr<OscSender> answer = makeOscSender();
+	if (!answer->setup(m.getRemoteHost(), m.getArgAsInt32(1))) return;
+	OscMessage reply;
+	reply.setAddress("/reply");
+	reply.addIntArg(collectedCode);
+	reply.addStringArg(collectedText);
+	answer->send(reply);
 }
 
 //--------------------------------------------------------------
@@ -215,6 +256,11 @@ void PartApp::handle(const OscMessage& m)
 	}
 	else if (address == "/beat" && numArgs > 0) {
 		session.sharedData.beatCounter = m.getArgAsInt32(0);
+		// a click, the first beat of a bar an octave higher, when the message arrives (see doc/migration_inventory.md, step 6)
+		if (session.sharedData.clickTrack.isOn()) session.sharedData.clickTrack.trigger(session.sharedData.beatCounter == 0, Clock::micros());
+	}
+	else if (address == "/command" && numArgs > 1) {
+		runCommand(m);
 	}
 	else if (address == "/countdown" && numArgs > 0) {
 		countdown = std::max(0, m.getArgAsInt32(0));

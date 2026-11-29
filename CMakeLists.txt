@@ -23,7 +23,7 @@ if(LIVELILY_DIR)
 else()
 	include(FetchContent)
 	FetchContent_Declare(livelily GIT_REPOSITORY https://github.com/alexdrymonitis/LiveLily.git
-		GIT_TAG 9850218c2119f0dc99ec8f844fb6603239e940df)
+		GIT_TAG bf5a44438cacee487924534b96a100d24703f838)
 	FetchContent_MakeAvailable(livelily)
 endif()
 # LiveLily's resources (the fonts of the score), from its sources, for now (see doc/migration_inventory.md, step 7)

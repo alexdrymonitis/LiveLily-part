@@ -1,6 +1,7 @@
 #ifndef PART_APP_H
 #define PART_APP_H
 
+#include "audio.h"
 #include "frontend.h"
 #include "osc.h"
 #include "session.h"
@@ -15,9 +16,11 @@
 // (with \instname.sendto host port), drawn in the whole window in horizontal view, from the OSC messages of LiveLily (see doc/migration_inventory.md)
 // a bar comes as /bar name index, the lines that belong to all its instruments (\time, \tempo, \beatat), the line of each instrument
 // of the part, and /bar 0, and is parsed as its text, \bar name { ... }, as LiveLily parses it
-class PartApp : public FrontendHost
+class PartApp : public FrontendHost, public AudioCallback
 {
 	public:
+		// stops the audio, whose thread calls the app
+		~PartApp() override;
 		// the port LiveLily sends to by default (see \instname.sendto)
 		static constexpr int defaultPort = 9000;
 
@@ -71,6 +74,10 @@ class PartApp : public FrontendHost
 		void loopChanged() override { views.loopChanged(); }
 		void setPythonTyping(bool) override {}
 
+		// AudioCallback: the click track, which plays through the audio of the part's session (see \\instname.clicktrack in LiveLily)
+		void onAudioIn(const float*, int, int) override {}
+		void onAudioOut(float* out, int numFrames, int numChannels, int sampleRate) override;
+
 	private:
 		Session session;
 		// what the views read of the front end (see Views), as LiveLily's desktop app has them (its brightness makes the white of the score grey)
@@ -98,6 +105,13 @@ class PartApp : public FrontendHost
 		std::map<int, std::string> loopNames;
 		// the instruments of the part, by their names
 		std::vector<std::string> instruments;
+		// a line of LiveLily that LiveLily asks the part to run in its session (/command line port, see Session::askPart() in LiveLily)
+		// e.g. \\clicktrack on, or \\listaudiodev, whose note, warning, or error is the answer, sent to the port of LiveLily it gives
+		void runCommand(const OscMessage& m);
+		// while a command runs, its message (see setLineMessage()), the one of the highest level, 0 for none
+		bool collecting = false;
+		int collectedCode = 0;
+		std::string collectedText;
 		// the local index of a loop of LiveLily (see loopNames), or -1
 		int localLoop(int livelilyIndex);
 		// the beats left before the sequencer starts, shown above the score (/countdown), 0 for none (/nocountdown)
