@@ -1,0 +1,74 @@
+# builds LiveLily-part with CMake on Linux, macOS and Windows, with LiveLily and JUCE fetched by CMake (see CMakeLists.txt)
+# and checks that the program and the fonts it draws with are built
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-cache,readwrite
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # ALSA and JACK for JUCE's audio (the click track) and LiveLily's MIDI, and what JUCE's graphics need
+          sudo apt-get install -y pkg-config libfluidsynth-dev libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
+
+      - name: Install the dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install pkg-config fluid-synth
+
+      - name: Cache the packages of vcpkg (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-fluidsynth-zlib
+
+      - name: Install the dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "${{ github.workspace }}/vcpkg-cache" | Out-Null
+          # FluidSynth, which LiveLily's core links, and zlib, which it reads compressed MusicXML files with (Linux and macOS have it)
+          vcpkg install fluidsynth:x64-windows zlib:x64-windows
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            extra="-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            # Homebrew's packages (FluidSynth), as LiveLily's CI finds them (see its .github/workflows/ci.yml)
+            extra="-DCMAKE_PREFIX_PATH=$(brew --prefix)"
+            export PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
+            export PKG_CONFIG_PATH="$(brew --prefix readline)/lib/pkgconfig:$PKG_CONFIG_PATH"
+          fi
+          cmake -B build -DCMAKE_BUILD_TYPE=Release $extra
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Check the program and its fonts
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            fonts="bin/LiveLily-part.app/Contents/Resources/fonts"
+            test -d bin/LiveLily-part.app
+          else
+            fonts="bin/resources/fonts"
+            ls bin/livelily_part*
+          fi
+          test -f "$fonts/Bravura.otf" && test -f "$fonts/LiberationSerif-Regular.ttf" && echo "the fonts are in $fonts"

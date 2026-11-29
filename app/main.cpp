@@ -1,5 +1,6 @@
 // LiveLily-part: a window with the part of an instrument (or a few) of LiveLily's score (see part_component.h)
 #include "part_component.h"
+#include "paths.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace {
@@ -27,16 +28,18 @@ class LiveLilyPartApplication : public juce::JUCEApplication
 		const juce::String getApplicationName() override { return "LiveLily-part"; }
 		const juce::String getApplicationVersion() override { return "0.2"; }
 		bool moreThanOneInstanceAllowed() override { return true; }
-		// LiveLily's resources, from its sources for now (see CMakeLists.txt), and the port to listen to, LiveLily's default
-		// or the one given with --port (e.g. livelily_part --port 9001, for a second part on the same computer)
+		// the fonts it draws with, found from the program's path (see CMakeLists.txt, and LiveLily's src/paths.h), and the port to listen to
+		// LiveLily's default, or the one given with --port (e.g. livelily_part --port 9001, for a second part on the same computer)
 		void initialise(const juce::String&) override
 		{
+			std::filesystem::path executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getFullPathName().toStdString();
+			std::string resources = Paths::resources(executable).string();
 			int port = PartApp::defaultPort;
 			juce::StringArray args = getCommandLineParameterArray();
 			for (int i = 0; i + 1 < args.size(); i++) {
 				if (args[i] == "--port") port = args[i + 1].getIntValue();
 			}
-			window = std::make_unique<MainWindow>(LIVELILY_RESOURCES_DIR, port);
+			window = std::make_unique<MainWindow>(resources, port);
 		}
 		void shutdown() override { window.reset(); }
 

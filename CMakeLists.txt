@@ -3,7 +3,7 @@
 #   cmake -B build && cmake --build build
 # LiveLily is fetched at a fixed commit, or built from a local clone with -DLIVELILY_DIR=path (e.g. ~/Applications/LiveLily),
 # where a change to LiveLily is in LiveLily-part at its next build; JUCE comes from LiveLily (fetched by it, or -DLIVELILY_JUCE_DIR=path)
-# the program is built into bin/
+# the program is built into bin/, with the fonts of LiveLily it draws with in bin/resources (in the app bundle on macOS)
 
 cmake_minimum_required(VERSION 3.20)
 project(LiveLilyPart LANGUAGES C CXX)
@@ -26,16 +26,28 @@ else()
 		GIT_TAG c62f72173e438f75e9cd19a0438c5d4e3813327d)
 	FetchContent_MakeAvailable(livelily)
 endif()
-# LiveLily's resources (the fonts of the score), from its sources, for now (see doc/migration_inventory.md, step 7)
+# LiveLily's sources, for the fonts LiveLily-part draws with
 get_target_property(livelily_source_dir livelily_core SOURCE_DIR)
 
 juce_add_gui_app(livelily_part PRODUCT_NAME "LiveLily-part" COMPANY_NAME "LiveLily" VERSION 0.2)
 target_sources(livelily_part PRIVATE app/main.cpp app/part_component.cpp app/part_app.cpp app/part_clock.cpp)
 target_include_directories(livelily_part PRIVATE app)
-target_compile_definitions(livelily_part PRIVATE LIVELILY_RESOURCES_DIR="${livelily_source_dir}/resources")
 target_link_libraries(livelily_part PRIVATE livelily_core livelily_platform_juce livelily_juce_canvas juce::juce_recommended_config_flags)
 set_target_properties(livelily_part PROPERTIES OUTPUT_NAME livelily_part RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin")
 foreach(config ${CMAKE_CONFIGURATION_TYPES})
 	string(TOUPPER ${config} CONFIG)
 	set_target_properties(livelily_part PROPERTIES RUNTIME_OUTPUT_DIRECTORY_${CONFIG} "${PROJECT_SOURCE_DIR}/bin")
 endforeach()
+# the fonts of LiveLily the score draws with (Bravura and Liberation Serif, with their licenses), next to the program, where it finds them
+# (resources/, see LiveLily's src/paths.h), or in the app bundle on macOS (Contents/Resources)
+if(APPLE)
+	set(livelily_part_fonts "$<TARGET_BUNDLE_CONTENT_DIR:livelily_part>/Resources/fonts")
+else()
+	set(livelily_part_fonts "$<TARGET_FILE_DIR:livelily_part>/resources/fonts")
+endif()
+add_custom_command(TARGET livelily_part POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E make_directory "${livelily_part_fonts}"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different
+		"${livelily_source_dir}/resources/fonts/Bravura.otf" "${livelily_source_dir}/resources/fonts/Bravura-LICENSE.txt"
+		"${livelily_source_dir}/resources/fonts/LiberationSerif-Regular.ttf" "${livelily_source_dir}/resources/fonts/LiberationSerif-LICENSE.txt"
+		"${livelily_part_fonts}")
