@@ -4,9 +4,14 @@
 #include "audio.h"
 #include "frontend.h"
 #include "osc.h"
+#include "part_clock.h"
 #include "session.h"
 #include "views.h"
+#include <atomic>
+#include <deque>
 #include <functional>
+#include <mutex>
+#include <thread>
 #include <map>
 #include <memory>
 #include <string>
@@ -74,7 +79,7 @@ class PartApp : public FrontendHost, public AudioCallback
 		void loopChanged() override { views.loopChanged(); }
 		void setPythonTyping(bool) override {}
 
-		// AudioCallback: the click track, which plays through the audio of the part's session (see \\instname.clicktrack in LiveLily)
+		// AudioCallback: the click track, which plays through the audio of the part's session (see \instname.clicktrack in LiveLily)
 		void onAudioIn(const float*, int, int) override {}
 		void onAudioOut(float* out, int numFrames, int numChannels, int sampleRate) override;
 
@@ -89,8 +94,16 @@ class PartApp : public FrontendHost, public AudioCallback
 		// the score fills the window, as there are no panes (see Views)
 		Views views{session, nullptr, brightnessCoeff, lineWidth, oneCharacterWidth, cursorHeight, exiting};
 
+		// the messages of LiveLily, read by a thread of their own every millisecond, with the time they arrive at
+		// (the clock matches the beats with them, which reading them once a frame would make up to a frame late)
 		std::shared_ptr<OscReceiver> receiver;
-		void handle(const OscMessage& m);
+		std::thread receiverThread;
+		std::atomic<bool> receiving{false};
+		std::mutex arrivedMutex;
+		std::deque<std::pair<OscMessage, uint64_t>> arrived;
+		void receive();
+		// a message, with the time it arrived at, in microseconds (see Clock::micros())
+		void handle(const OscMessage& m, uint64_t arrivalUs);
 		// parses lines as LiveLily runs them in a pane, numbered from 0
 		void parse(const std::vector<std::string>& lines);
 
@@ -106,7 +119,7 @@ class PartApp : public FrontendHost, public AudioCallback
 		// the instruments of the part, by their names
 		std::vector<std::string> instruments;
 		// a line of LiveLily that LiveLily asks the part to run in its session (/command line port, see Session::askPart() in LiveLily)
-		// e.g. \\clicktrack on, or \\listaudiodev, whose note, warning, or error is the answer, sent to the port of LiveLily it gives
+		// e.g. \clicktrack on, or \listaudiodev, whose note, warning, or error is the answer, sent to the port of LiveLily it gives
 		void runCommand(const OscMessage& m);
 		// while a command runs, its message (see setLineMessage()), the one of the highest level, 0 for none
 		bool collecting = false;
@@ -116,6 +129,18 @@ class PartApp : public FrontendHost, public AudioCallback
 		int localLoop(int livelilyIndex);
 		// the beats left before the sequencer starts, shown above the score (/countdown), 0 for none (/nocountdown)
 		int countdown = 0;
+		// what LiveLily plays, as its messages tell it: the loop (/loopndx), the bar in it (/thisloopndx), and the countdown left (/countdown)
+		// which the score shows, unless the clock shows the beat
+		int playingLoop = 0;
+		int playingBar = 0;
+		int countdownLeft = 0;
+		// the clock of the click track (see part_clock.h), which also shows the beat in the score while the click track is on
+		// so that the score of the performer follows what they hear
+		PartClock clock{session.sharedData};
+		static constexpr uint64_t clickLookaheadUs = 50000;
+		bool clockShowsBeat();
+		void showPlayingLoop();
+		void showBeat(const PartClock::Beat& beat);
 		std::shared_ptr<Font> countdownFont;
 };
 

@@ -38,6 +38,8 @@ std::string withoutBackslash(const std::string& name)
 //--------------------------------------------------------------
 PartApp::~PartApp()
 {
+	receiving = false;
+	if (receiverThread.joinable()) receiverThread.join();
 	exiting = true;
 	if (session.soundStreamSet) session.audioStream->close();
 }
@@ -69,16 +71,94 @@ void PartApp::setup(int width, int height, int port, const std::string& resource
 	views.view.beatVizType = 2;
 	countdownFont = Canvas::current->loadFont("fonts/LiberationSerif-Regular.ttf", 40);
 	receiver = makeOscReceiver();
-	if (!receiver->setup(port)) std::cerr << "LiveLily-part: can't listen to port " << port << std::endl;
+	if (!receiver->setup(port)) {
+		std::cerr << "LiveLily-part: can't listen to port " << port << std::endl;
+		return;
+	}
+	receiving = true;
+	receiverThread = std::thread([this] { receive(); });
+}
+
+//--------------------------------------------------------------
+void PartApp::receive()
+{
+	OscMessage m;
+	while (receiving) {
+		while (receiver->hasWaitingMessages()) {
+			if (!receiver->getNextMessage(m)) break;
+			std::lock_guard<std::mutex> lock(arrivedMutex);
+			arrived.push_back({m, Clock::micros()});
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
 }
 
 //--------------------------------------------------------------
 void PartApp::update()
 {
-	if (!receiver) return;
-	OscMessage m;
-	while (receiver->hasWaitingMessages()) {
-		if (receiver->getNextMessage(m)) handle(m);
+	std::deque<std::pair<OscMessage, uint64_t>> messages;
+	{
+		std::lock_guard<std::mutex> lock(arrivedMutex);
+		messages.swap(arrived);
+	}
+	for (const auto& message : messages) handle(message.first, message.second);
+	// the clock clicks a while before a beat (it is scheduled sample-accurately, see ClickTrack), and shows it when it comes
+	// with the click track on, and stops with it, which leaves the score to LiveLily's messages again
+	if (session.sharedData.clickTrack.isOn()) {
+		clock.advance(Clock::micros(), clickLookaheadUs,
+				[this](const PartClock::Beat& beat) {
+					if (beat.pulse) session.sharedData.clickTrack.trigger(beat.meterBeat == 0, beat.timeUs);
+				},
+				[this](const PartClock::Beat& beat) { showBeat(beat); });
+	}
+	else if (clock.isRunning()) {
+		clock.stop();
+		showPlayingLoop();
+		session.sharedData.thisBarIndex = playingBar;
+		countdown = countdownLeft;
+	}
+}
+
+//--------------------------------------------------------------
+bool PartApp::clockShowsBeat()
+{
+	return session.sharedData.clickTrack.isOn() && clock.isRunning();
+}
+
+//--------------------------------------------------------------
+void PartApp::showPlayingLoop()
+{
+	SharedData& data = session.sharedData;
+	if (data.loopIndex == playingLoop) return;
+	data.loopIndex = data.tempLoopIndex = playingLoop;
+	data.thisBarIndex = (unsigned)playingBar;
+	views.loopChanged();
+}
+
+//--------------------------------------------------------------
+void PartApp::showBeat(const PartClock::Beat& beat)
+{
+	SharedData& data = session.sharedData;
+	if (beat.meterBeat < 0) {
+		// a beat of the countdown, with the beats left shown as LiveLily sends them (/countdown)
+		data.beatCounter = -1;
+		countdown = beat.countdownLeft + 1;
+	}
+	else {
+		countdown = 0;
+		if (beat.loop != data.loopIndex) {
+			data.loopIndex = data.tempLoopIndex = beat.loop;
+			views.loopChanged();
+		}
+		data.thisBarIndex = (unsigned)beat.barInLoop;
+		data.beatCounter = beat.meterBeat;
+	}
+	if (beat.pulse) {
+		// the pulse of the beat, as LiveLily's sequencer gives it (see Sequencer::sendBeatVizInfo())
+		auto loop = data.loopData.find(beat.loop);
+		int bar = (loop != data.loopData.end() && !loop->second.empty() ? loop->second[(size_t)std::min(beat.barInLoop, (int)loop->second.size() - 1)] : 0);
+		double tempoMs = (data.tempoMs.count(bar) ? data.tempoMs[bar] : 500.0);
+		views.beat(Clock::millis(), (float)BEATVIZBRIGHTNESS / ((float)tempoMs / 4.0f), (uint64_t)(tempoMs / 4.0));
 	}
 }
 
@@ -159,7 +239,7 @@ void PartApp::runCommand(const OscMessage& m)
 }
 
 //--------------------------------------------------------------
-void PartApp::handle(const OscMessage& m)
+void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 {
 	const std::string& address = m.getAddress();
 	size_t numArgs = m.getNumArgs();
@@ -223,12 +303,12 @@ void PartApp::handle(const OscMessage& m)
 	}
 	else if (address == "/loopndx" && numArgs > 0) {
 		// the loop that plays: the one called while LiveLily is idle, or the one that comes, once it starts
-		// once (LiveLily may send it more than once)
+		// once (LiveLily may send it more than once), and shown, unless the clock shows the beat (see clockShowsBeat())
 		int local = localLoop(m.getArgAsInt32(0));
-		if (local < 0 || local == session.sharedData.loopIndex) return;
-		session.sharedData.loopIndex = session.sharedData.tempLoopIndex = local;
-		session.sharedData.thisBarIndex = 0;
-		views.loopChanged();
+		if (local < 0 || local == playingLoop) return;
+		playingLoop = local;
+		playingBar = 0;
+		if (!clockShowsBeat()) showPlayingLoop();
 	}
 	else if (address == "/update" && numArgs > 0) {
 		// a loop is called while LiveLily plays, which the score shows before it starts
@@ -242,34 +322,48 @@ void PartApp::handle(const OscMessage& m)
 		bool playing = argBool(m, 0);
 		views.externallyPlaying = playing;
 		if (!playing) {
+			clock.stop();
+			// the clicks scheduled and not played yet (e.g. with \score.stopnow), while the click track stays on
+			if (session.sharedData.clickTrack.isOn()) {
+				session.sharedData.clickTrack.setOn(false);
+				session.sharedData.clickTrack.setOn(true);
+			}
 			views.view.beatViz = false;
-			countdown = 0;
+			countdown = countdownLeft = 0;
 		}
 	}
 	else if (address == "/thisloopndx" && numArgs > 0) {
 		// the place of the bar that plays in its loop
-		session.sharedData.thisBarIndex = m.getArgAsInt32(0);
+		playingBar = m.getArgAsInt32(0);
+		if (!clockShowsBeat()) session.sharedData.thisBarIndex = playingBar;
 	}
 	else if (address == "/beatinfo" && numArgs > 1) {
 		// a beat, with how its pulse fades (steps per millisecond, and when it starts to)
-		views.beat(Clock::millis(), argFloat(m, 0), (uint64_t)argFloat(m, 1));
+		if (!clockShowsBeat()) views.beat(Clock::millis(), argFloat(m, 0), (uint64_t)argFloat(m, 1));
 	}
 	else if (address == "/beat" && numArgs > 0) {
-		session.sharedData.beatCounter = m.getArgAsInt32(0);
-		// a click, the first beat of a bar an octave higher, when the message arrives (see doc/migration_inventory.md, step 6)
-		if (session.sharedData.clickTrack.isOn()) session.sharedData.clickTrack.trigger(session.sharedData.beatCounter == 0, Clock::micros());
+		int meterBeat = m.getArgAsInt32(0);
+		// with the click track on, the clock clicks and shows the beats, and the message keeps it in phase (see PartClock)
+		if (session.sharedData.clickTrack.isOn()) clock.beatArrived(meterBeat, arrivalUs, playingLoop, playingBar, countdownLeft);
+		else session.sharedData.beatCounter = meterBeat;
+	}
+	else if (address == "/stop") {
+		// LiveLily stops at the end of the bar that plays
+		clock.stopAtBarEnd();
 	}
 	else if (address == "/command" && numArgs > 1) {
 		runCommand(m);
 	}
 	else if (address == "/countdown" && numArgs > 0) {
-		countdown = std::max(0, m.getArgAsInt32(0));
+		countdownLeft = std::max(0, m.getArgAsInt32(0));
+		if (!clockShowsBeat()) countdown = countdownLeft;
 	}
 	else if (address == "/nocountdown") {
-		countdown = 0;
+		countdownLeft = 0;
+		if (!clockShowsBeat()) countdown = 0;
 	}
 	else if (address == "/finish" && numArgs > 0) {
-		// the end of the score (see \\finish), drawn at the end of the loop
+		// the end of the score (see \finish), drawn at the end of the loop
 		for (auto& inst : session.sharedData.instruments) inst.second.setScoreEnd(argBool(m, 0));
 	}
 	else if (address == "/group" && numArgs > 1) {
