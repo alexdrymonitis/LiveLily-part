@@ -65,8 +65,10 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
-            fonts="bin/LiveLily-part.app/Contents/Resources/fonts"
-            test -d bin/LiveLily-part.app
+            # the app bundle, named after the program (bin/livelily_part.app)
+            app="$(ls -d bin/*.app | head -1)"
+            echo "the app bundle is $app"
+            fonts="$app/Contents/Resources/fonts"
           else
             fonts="bin/resources/fonts"
             ls bin/livelily_part*
