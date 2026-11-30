@@ -16,7 +16,7 @@ Each step is one commit (in LiveLily, in LiveLily-part, or in both), checked by 
 - [x] Step 4 (LiveLily-part): the app: a `Session`, the score of `Views`, and the OSC messages of LiveLily (LiveLily sends a bar's index and its `\time`, `\tempo` and `\beatat` lines); checked live
 - [x] Step 5 (LiveLily-part): the playback: the beat, the bar that plays, the countdown (`Views::externallyPlaying`, set by `/seq`); checked live
 - [x] Step 6 (LiveLily-part): the click track (`\instname.clicktrack on|off`, `\instname.volume`, and the audio device methods, which the part runs and answers; the part's own clock, kept in phase by `/beat`, which also shows the beat while the click track is on); checked live
-- [ ] Step 7 (LiveLily-part): openFrameworks goes, and CI builds LiveLily-part
+- [x] Step 7 (LiveLily-part): openFrameworks goes, and CI builds LiveLily-part (green on Linux, macOS and Windows); checked live
 
 ## How LiveLily-part gets LiveLily's code
 
