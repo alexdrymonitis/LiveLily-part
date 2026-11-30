@@ -165,6 +165,8 @@ void PartApp::showBeat(const PartClock::Beat& beat)
 //--------------------------------------------------------------
 void PartApp::draw()
 {
+	// the brightness the score draws at (see /brightness), as LiveLily's app gives it to the canvas
+	Canvas::current->brightness = brightnessCoeff;
 	views.drawScore();
 	// the countdown, above the start of the staves
 	if (countdown > 0) {
@@ -346,6 +348,10 @@ void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 		// with the click track on, the clock clicks and shows the beats, and the message keeps it in phase (see PartClock)
 		if (session.sharedData.clickTrack.isOn()) clock.beatArrived(meterBeat, arrivalUs, playingLoop, playingBar, countdownLeft);
 		else session.sharedData.beatCounter = meterBeat;
+	}
+	else if (address == "/brightness" && numArgs > 0) {
+		// the brightness of the part, in percent (see \instname.brightness in LiveLily)
+		brightnessCoeff = (float)std::clamp((int)argFloat(m, 0), 0, 100) / 100.0f;
 	}
 	else if (address == "/stop") {
 		// LiveLily stops at the end of the bar that plays
