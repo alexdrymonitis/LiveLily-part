@@ -218,9 +218,22 @@ void PartApp::setLineMessage(int, int line, int errorCode, const std::string& te
 //--------------------------------------------------------------
 void PartApp::parse(const std::vector<std::string>& lines)
 {
+	// the parser shows a bar or a loop it defines when its own sequencer doesn't run, and the part's never does
+	// but the loop the part shows is the one LiveLily plays (see /loopndx, and the beats), so it stays as it was
+	// (a bar defined while LiveLily plays a longer loop showed a loop shorter than the place of the bar that plays, so nothing)
+	// unless the part shows no loop yet, which then is the first one it gets
+	SharedData& data = session.sharedData;
+	bool showsLoop = (data.loopData.find(data.loopIndex) != data.loopData.end());
+	int loopIndex = data.loopIndex, tempLoopIndex = data.tempLoopIndex;
+	unsigned thisBarIndex = data.thisBarIndex;
 	std::vector<std::pair<int, std::string>> numbered;
 	for (size_t i = 0; i < lines.size(); i++) numbered.push_back({(int)i, lines[i]});
 	session.parseLines(numbered, (int)lines.size(), false);
+	if (showsLoop) {
+		data.loopIndex = loopIndex;
+		data.tempLoopIndex = tempLoopIndex;
+		data.thisBarIndex = thisBarIndex;
+	}
 }
 
 //--------------------------------------------------------------
@@ -389,6 +402,15 @@ void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 	}
 	else if (address == "/scorechange" && numArgs > 0) {
 		views.scoreChangeOnLastBar = argBool(m, 0);
+	}
+	else if (address == "/scorebelow" && numArgs > 0) {
+		// \instname.update below: the bars that play at the top, and what comes after them below them (see Views::scoreBelow)
+		// in two rows, each in half of the window, so the staves are placed again
+		bool below = argBool(m, 0);
+		if (below != views.scoreBelow) {
+			views.scoreBelow = below;
+			views.calculateStaffPositions(session.getLastBarIndex(), true);
+		}
 	}
 	else if (address == "/fullscreen" && numArgs > 0) {
 		if (onFullscreen) onFullscreen(argBool(m, 0));

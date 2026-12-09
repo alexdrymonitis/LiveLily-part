@@ -23,16 +23,20 @@ if(LIVELILY_DIR)
 else()
 	include(FetchContent)
 	FetchContent_Declare(livelily GIT_REPOSITORY https://github.com/alexdrymonitis/LiveLily.git
-		GIT_TAG fc070dded500a257ca003e47f119a227b4f87797)
+		GIT_TAG b3c41b9d1229e30755ae31568d19cc309928f991)
 	FetchContent_MakeAvailable(livelily)
 endif()
 # LiveLily's sources, for the fonts LiveLily-part draws with
 get_target_property(livelily_source_dir livelily_core SOURCE_DIR)
 
-juce_add_gui_app(livelily_part PRODUCT_NAME "LiveLily-part" COMPANY_NAME "LiveLily" VERSION 0.2)
+# its logo, LiveLily's in black on white (images/livelily_part_logo.png): the icon of the app on macOS and Windows
+# and of its window on every system (see MainWindow in app/main.cpp), from the binary data it is built with
+juce_add_gui_app(livelily_part PRODUCT_NAME "LiveLily-part" COMPANY_NAME "LiveLily" VERSION 0.2
+	ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/images/livelily_part_logo.png")
+juce_add_binary_data(livelily_part_data SOURCES images/livelily_part_logo.png)
 target_sources(livelily_part PRIVATE app/main.cpp app/part_component.cpp app/part_app.cpp app/part_clock.cpp)
 target_include_directories(livelily_part PRIVATE app)
-target_link_libraries(livelily_part PRIVATE livelily_core livelily_platform_juce livelily_juce_canvas juce::juce_recommended_config_flags)
+target_link_libraries(livelily_part PRIVATE livelily_core livelily_platform_juce livelily_juce_canvas livelily_part_data juce::juce_recommended_config_flags)
 set_target_properties(livelily_part PROPERTIES OUTPUT_NAME livelily_part RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin")
 foreach(config ${CMAKE_CONFIGURATION_TYPES})
 	string(TOUPPER ${config} CONFIG)

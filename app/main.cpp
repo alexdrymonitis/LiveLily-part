@@ -1,6 +1,7 @@
 // LiveLily-part: a window with the part of an instrument (or a few) of LiveLily's score (see part_component.h)
 #include "part_component.h"
 #include "paths.h"
+#include <BinaryData.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace {
@@ -13,6 +14,8 @@ class MainWindow : public juce::DocumentWindow
 		{
 			// the window goes on the screen once it has its size and its place (as LiveLily's)
 			setUsingNativeTitleBar(true);
+			// the logo of LiveLily-part, as the icon of the window (see CMakeLists.txt)
+			setIcon(juce::ImageCache::getFromMemory(BinaryData::livelily_part_logo_png, BinaryData::livelily_part_logo_pngSize));
 			setContentOwned(new PartComponent(resources, port), true);
 			setResizable(true, false);
 			centreWithSize(getWidth(), getHeight());
