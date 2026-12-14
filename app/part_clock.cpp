@@ -20,9 +20,10 @@ int PartClock::barOf(int loop, int barInLoop)
 uint64_t PartClock::beatLengthUs(int loop, int barInLoop)
 {
 	// a beat of the meter of the bar lasts its tempoMs, as the sequencer plays it (also a beat of the countdown, in the first bar)
+	// at the rate LiveLily plays the score at (see setRate())
 	auto it = data.tempoMs.find(barOf(loop, barInLoop));
 	double ms = (it != data.tempoMs.end() && it->second > 0 ? it->second : 500.0);
-	return std::max<uint64_t>(1000, (uint64_t)(ms * 1000.0));
+	return std::max<uint64_t>(1000, (uint64_t)(ms * 1000.0 / rate));
 }
 
 //--------------------------------------------------------------
@@ -140,6 +141,19 @@ void PartClock::beatArrived(int meterBeat, uint64_t timeUs, int loop, int barInL
 	beat.pulse = (meterBeat < 0 || pulsed(barOf(loop, barInLoop), meterBeat));
 	coming.push_back(beat);
 	last = beat;
+}
+
+//--------------------------------------------------------------
+void PartClock::setRate(double newRate)
+{
+	if (newRate <= 0 || newRate == rate) return;
+	rate = newRate;
+	// the beats predicted and not clicked yet come at the new rate, from the beat before them
+	for (size_t i = 1; i < coming.size(); i++) {
+		if (coming[i].clicked) continue;
+		coming[i].timeUs = coming[i-1].timeUs + beatLengthUs(coming[i-1].loop, coming[i-1].barInLoop);
+	}
+	if (!coming.empty()) last = coming.back();
 }
 
 //--------------------------------------------------------------

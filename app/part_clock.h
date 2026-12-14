@@ -39,6 +39,10 @@ class PartClock
 		bool isRunning() const { return running; }
 		// LiveLily stops at the end of the bar that plays (/stop, see \score.stop), so the clock predicts no beat after it
 		void stopAtBarEnd() { stopping = true; }
+		// the rate LiveLily plays the score at (/scorerate), e.g. 0.8 when the score follows a performer who plays slower than its tempo
+		// (see \score.follow in LiveLily), from which the beats are predicted, and the beats not clicked yet are predicted again
+		void setRate(double newRate);
+		double getRate() const { return rate; }
 
 		// the beats up to a time: clicked a while before it (lookahead), and shown when it is reached
 		void advance(uint64_t nowUs, uint64_t lookaheadUs, const std::function<void(const Beat&)>& onClick,
@@ -47,6 +51,7 @@ class PartClock
 	private:
 		SharedData& data;
 		bool running = false;
+		double rate = 1.0;
 		// stopping at the end of the bar (see stopAtBarEnd()), and whether that end has been reached
 		bool stopping = false;
 		bool ended = false;

@@ -157,7 +157,8 @@ void PartApp::showBeat(const PartClock::Beat& beat)
 		// the pulse of the beat, as LiveLily's sequencer gives it (see Sequencer::sendBeatVizInfo())
 		auto loop = data.loopData.find(beat.loop);
 		int bar = (loop != data.loopData.end() && !loop->second.empty() ? loop->second[(size_t)std::min(beat.barInLoop, (int)loop->second.size() - 1)] : 0);
-		double tempoMs = (data.tempoMs.count(bar) ? data.tempoMs[bar] : 500.0);
+		// at the rate LiveLily plays the score at (see PartClock::setRate())
+		double tempoMs = (data.tempoMs.count(bar) ? data.tempoMs[bar] : 500.0) / clock.getRate();
 		views.beat(Clock::millis(), (float)BEATVIZBRIGHTNESS / ((float)tempoMs / 4.0f), (uint64_t)(tempoMs / 4.0));
 	}
 }
@@ -355,6 +356,10 @@ void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 	else if (address == "/beatinfo" && numArgs > 1) {
 		// a beat, with how its pulse fades (steps per millisecond, and when it starts to)
 		if (!clockShowsBeat()) views.beat(Clock::millis(), argFloat(m, 0), (uint64_t)argFloat(m, 1));
+	}
+	else if (address == "/scorerate" && numArgs > 0) {
+		// the rate LiveLily plays the score at, when it follows a performer (see \score.follow), which the clock predicts the beats at
+		clock.setRate(argFloat(m, 0));
 	}
 	else if (address == "/beat" && numArgs > 0) {
 		int meterBeat = m.getArgAsInt32(0);
