@@ -77,6 +77,11 @@ LiveLily-part listens to port 9000, or to another port with `--port` (e.g. `bin/
 
 Everything else is set from LiveLily, with the methods of the instrument, e.g. `\violin.numbars 2`, `\violin.size 12`, `\violin.update onlast`, `\violin.clicktrack on`, `\violin.volume 0.5`, and `\violin.listaudiodev` and `\violin.setaudiodev 2` for the audio device of the click track.
 
+## License
+
+LiveLily-part is licensed under the GNU General Public License, version 3 (see `LICENSE`).
+The software and fonts it is built with, and their licences, are listed in `THIRD_PARTY_NOTICES.md`.
+
 [LiveLily]: https://github.com/alexdrymonitis/LiveLily
 [Homebrew]: https://brew.sh/
 [vcpkg]: https://vcpkg.io/
