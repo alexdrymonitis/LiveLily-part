@@ -69,6 +69,8 @@ void PartApp::setup(int width, int height, int port, const std::string& resource
 	// the beat, shown as a pulse over the bar that plays (as the openFrameworks LiveLily-part showed it)
 	views.view.beatAnimate = true;
 	views.view.beatVizType = 2;
+	// and red while the line of bars that ends the score plays, after \score.finish, as the openFrameworks LiveLily-part showed it
+	views.redPulseAtScoreEnd = true;
 	countdownFont = Canvas::current->loadFont("fonts/LiberationSerif-Regular.ttf", 40);
 	receiver = makeOscReceiver();
 	if (!receiver->setup(port)) {
@@ -386,6 +388,16 @@ void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 		countdownLeft = 0;
 		if (!clockShowsBeat()) countdown = 0;
 	}
+	else if (address == "/beatcolor" && numArgs > 0) {
+		// the pulse of the beat turns cyan while the last line of the loop plays, once another loop has been called, or doesn't
+		// (\instname.beatcolor change or keep in LiveLily, see Views::cyanPulseOnUpdate)
+		views.cyanPulseOnUpdate = argBool(m, 0);
+	}
+	else if (address == "/rhythm" && numArgs > 0) {
+		// an instrument of the part is a rhythm staff (see \instname rhythm in LiveLily), whose bars are durations without notes
+		std::string name = withoutBackslash(m.getArgAsString(0));
+		if (std::find(instruments.begin(), instruments.end(), name) != instruments.end()) parse({"\\" + name + " rhythm"});
+	}
 	else if (address == "/finish" && numArgs > 0) {
 		// the end of the score (see \finish), drawn at the end of the loop
 		for (auto& inst : session.sharedData.instruments) inst.second.setScoreEnd(argBool(m, 0));
@@ -426,5 +438,5 @@ void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 	else if (address == "/exit") {
 		if (onQuit) onQuit();
 	}
-	// /time is in the lines of the bars, and /beatcolor isn't drawn
+	// /time is in the lines of the bars
 }
