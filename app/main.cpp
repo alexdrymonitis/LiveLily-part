@@ -1,4 +1,4 @@
-// LiveLily-part: a window with the part of an instrument (or a few) of LiveLily's score (see part_component.h)
+// LiveLily Part: a window with the part of an instrument (or a few) of LiveLily's score (see part_component.h)
 #include "part_component.h"
 #include "paths.h"
 #include <BinaryData.h>
@@ -10,11 +10,11 @@ class MainWindow : public juce::DocumentWindow
 {
 	public:
 		MainWindow(const std::string& resources, int port)
-			: DocumentWindow("LiveLily-part", juce::Colours::black, juce::DocumentWindow::allButtons, false)
+			: DocumentWindow("LiveLily Part", juce::Colours::black, juce::DocumentWindow::allButtons, false)
 		{
 			// the window goes on the screen once it has its size and its place (as LiveLily's)
 			setUsingNativeTitleBar(true);
-			// the logo of LiveLily-part, as the icon of the window (see CMakeLists.txt)
+			// the logo of LiveLily Part, as the icon of the window (see CMakeLists.txt)
 			setIcon(juce::ImageCache::getFromMemory(BinaryData::livelily_part_logo_png, BinaryData::livelily_part_logo_pngSize));
 			setContentOwned(new PartComponent(resources, port), true);
 			setResizable(true, false);
@@ -28,7 +28,7 @@ class MainWindow : public juce::DocumentWindow
 class LiveLilyPartApplication : public juce::JUCEApplication
 {
 	public:
-		const juce::String getApplicationName() override { return "LiveLily-part"; }
+		const juce::String getApplicationName() override { return "LiveLily Part"; }
 		const juce::String getApplicationVersion() override { return "0.2"; }
 		bool moreThanOneInstanceAllowed() override { return true; }
 		// the fonts it draws with, found from the program's path (see CMakeLists.txt, and LiveLily's src/paths.h), and the port to listen to

@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-// LiveLily-part: LiveLily's own Session (its parser and instruments) and the score of its Views, with only the instruments LiveLily sends it
+// LiveLily Part: LiveLily's own Session (its parser and instruments) and the score of its Views, with only the instruments LiveLily sends it
 // (with \instname.sendto host port), drawn in the whole window in horizontal view, from the OSC messages of LiveLily (see doc/migration_inventory.md)
 // a bar comes as /bar name index, the lines that belong to all its instruments (\time, \tempo, \beatat), the line of each instrument
 // of the part, and /bar 0, and is parsed as its text, \bar name { ... }, as LiveLily parses it

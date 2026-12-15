@@ -72,7 +72,7 @@ void PartApp::setup(int width, int height, int port, const std::string& resource
 	countdownFont = Canvas::current->loadFont("fonts/LiberationSerif-Regular.ttf", 40);
 	receiver = makeOscReceiver();
 	if (!receiver->setup(port)) {
-		std::cerr << "LiveLily-part: can't listen to port " << port << std::endl;
+		std::cerr << "LiveLily Part: can't listen to port " << port << std::endl;
 		return;
 	}
 	receiving = true;
@@ -213,7 +213,7 @@ void PartApp::setLineMessage(int, int line, int errorCode, const std::string& te
 		return;
 	}
 	// a part has no panes to show the messages of the lines in, so its warnings and errors go to the error stream
-	if (errorCode >= 2) std::cerr << "LiveLily-part: " << (errorCode == 3 ? "error" : "warning") << " in line " << (line + 1) << ": " << text << std::endl;
+	if (errorCode >= 2) std::cerr << "LiveLily Part: " << (errorCode == 3 ? "error" : "warning") << " in line " << (line + 1) << ": " << text << std::endl;
 }
 
 //--------------------------------------------------------------
@@ -310,7 +310,7 @@ void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 		for (size_t i = 2; i < numArgs; i++) {
 			auto bar = loopNames.find(m.getArgAsInt32(i));
 			if (bar == loopNames.end()) {
-				std::cerr << "LiveLily-part: loop " << name << " has a bar that hasn't come" << std::endl;
+				std::cerr << "LiveLily Part: loop " << name << " has a bar that hasn't come" << std::endl;
 				return;
 			}
 			line += " \\" + bar->second;

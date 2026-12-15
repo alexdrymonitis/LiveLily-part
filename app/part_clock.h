@@ -6,7 +6,7 @@
 #include <deque>
 #include <functional>
 
-// the clock of LiveLily-part, for its click track and the beat of its score (see doc/migration_inventory.md, step 6)
+// the clock of LiveLily Part, for its click track and the beat of its score (see doc/migration_inventory.md, step 6)
 // it predicts the beats as LiveLily's sequencer plays them, from the bars the part has parsed (their meters, tempi and \beatat),
 // through the loop that plays and the loop called after it, so that a click is scheduled ahead of its time (sample-accurate,
 // see ClickTrack) and doesn't wait for LiveLily's message of the beat (/beat), which can arrive late over a network
