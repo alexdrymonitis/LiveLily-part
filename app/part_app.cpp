@@ -396,7 +396,7 @@ void PartApp::handle(const OscMessage& m, uint64_t arrivalUs)
 	else if (address == "/rhythm" && numArgs > 0) {
 		// an instrument of the part is a rhythm staff (see \instname rhythm in LiveLily), whose bars are durations without notes
 		std::string name = withoutBackslash(m.getArgAsString(0));
-		if (std::find(instruments.begin(), instruments.end(), name) != instruments.end()) parse({"\\" + name + " rhythm"});
+		if (std::find(instruments.begin(), instruments.end(), name) != instruments.end()) parse({"\\" + name + ".rhythm"});
 	}
 	else if (address == "/finish" && numArgs > 0) {
 		// the end of the score (see \finish), drawn at the end of the loop
