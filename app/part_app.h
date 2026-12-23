@@ -51,10 +51,6 @@ class PartApp : public FrontendHost, public AudioCallback
 		void showMouseCursor(bool show) override { if (onCursor) onCursor(show); }
 		float frameRate() override { return 60; }
 		void setFrameRate(int) override {}
-		// a part has no oscilloscope, so its range is kept, and does nothing (see \scope.range)
-		void setScopeRange(float range) override { scopeRangeValue = range; }
-		float scopeRange() override { return scopeRangeValue; }
-		float scopeRangeValue = 1;
 		void setPaneLanguage(int, int) override {}
 		bool openHelp(int, const std::string&, int) override { return false; }
 		void setEditorOption(int, const std::string&, const std::string&) override {}
