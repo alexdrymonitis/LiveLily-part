@@ -23,7 +23,7 @@ if(LIVELILY_DIR)
 else()
 	include(FetchContent)
 	FetchContent_Declare(livelily GIT_REPOSITORY https://github.com/alexdrymonitis/LiveLily.git
-		GIT_TAG 76274dd6ad8082baba0475b0ab4bf46193d49adb)
+		GIT_TAG a26d3301fee0e64a76b80154e8c8d22dc9ff5133)
 	FetchContent_MakeAvailable(livelily)
 endif()
 # LiveLily's sources, for the fonts LiveLily-part draws with
